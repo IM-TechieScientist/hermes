@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hermes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080C18;
+      --surface:   #0E1525;
+      --surface2:  #151E33;
+      --border:    #1E2D4A;
+      --cyan:      #00D4FF;
+      --cyan-dim:  rgba(0,212,255,0.12);
+      --cyan-glow: rgba(0,212,255,0.25);
+      --green:     #00E5A0;
+      --red:       #FF4D6A;
+      --yellow:    #FFB800;
+      --text:      #E8EDF5;
+      --text-dim:  #8892A4;
+      --text-faint:#3D4F6B;
+      --mono:      'JetBrains Mono', monospace;
+      --sans:      'Inter', sans-serif;
+    }
+
+    html, body { height: 100%; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      display: flex; align-items: center; gap: 16px;
+      padding: 0 24px; height: 56px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .logo { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--cyan); letter-spacing: .06em; }
+    .logo span { color: var(--text-dim); font-size: 12px; margin-left: 8px; letter-spacing: 0; }
+    .topbar-status { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── LAYOUT ── */
+    .shell { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── SIDEBAR ── */
+    nav {
+      width: 200px; flex-shrink: 0;
+      background: var(--surface); border-right: 1px solid var(--border);
+      padding: 16px 0; display: flex; flex-direction: column; gap: 2px;
+      overflow-y: auto;
+    }
+    .nav-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--text-faint); padding: 12px 20px 4px; text-transform: uppercase; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 20px; font-size: 13px; color: var(--text-dim);
+      cursor: pointer; border-left: 2px solid transparent;
+      transition: all .15s;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active { color: var(--cyan); border-left-color: var(--cyan); background: var(--cyan-dim); }
+    .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+    .nav-badge { margin-left: auto; font-family: var(--mono); font-size: 10px; background: var(--red); color: #fff; border-radius: 10px; padding: 1px 6px; }
+
+    /* ── MAIN ── */
+    main { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+
+    /* ── SECTION ── */
+    .section { display: none; flex-direction: column; gap: 16px; }
+    .section.active { display: flex; }
+
+    /* ── STAT ROW ── */
+    .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 16px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .stat-val { font-family: var(--mono); font-size: 28px; font-weight: 500; color: var(--cyan); line-height: 1; }
+    .stat-val.warn { color: var(--yellow); }
+    .stat-val.bad  { color: var(--red); }
+    .stat-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
+
+    /* ── CARD ── */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .card-header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+    .card-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .card-sub { font-size: 11px; color: var(--text-dim); margin-left: auto; }
+
+    /* ── TABLE ── */
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tbl th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint); padding: 10px 18px; text-align: left; border-bottom: 1px solid var(--border); background: var(--surface2); }
+    .tbl td { padding: 12px 18px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .tbl tr:last-child td { border-bottom: none; }
+    .tbl tr:hover td { background: var(--surface2); }
+    .tbl .mono { font-family: var(--mono); font-size: 12px; }
+    .tbl .topic-name { font-family: var(--mono); font-size: 13px; color: var(--cyan); cursor: pointer; }
+    .tbl .topic-name:hover { text-decoration: underline; }
+
+    /* ── BADGES ── */
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; border-radius: 4px; padding: 2px 7px; text-transform: uppercase; letter-spacing: .04em; }
+    .badge-green  { background: rgba(0,229,160,.12); color: var(--green); }
+    .badge-red    { background: rgba(255,77,106,.12); color: var(--red); }
+    .badge-yellow { background: rgba(255,184,0,.12);  color: var(--yellow); }
+    .badge-cyan   { background: var(--cyan-dim); color: var(--cyan); }
+    .badge-gray   { background: var(--surface2); color: var(--text-dim); }
+
+    /* ── SPARKBAR ── */
+    .bar-wrap { display: flex; align-items: center; gap: 8px; }
+    .bar-track { flex: 1; height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+    .bar-fill  { height: 100%; border-radius: 2px; background: var(--cyan); transition: width .4s; }
+    .bar-fill.warn { background: var(--yellow); }
+    .bar-fill.bad  { background: var(--red); }
+    .bar-val { font-family: var(--mono); font-size: 11px; color: var(--text-dim); min-width: 36px; text-align: right; }
+
+    /* ── MINI CHART ── */
+    .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .chart-title { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 12px; }
+    canvas { width: 100% !important; height: 80px !important; }
+
+    /* ── NODE GRAPH ── */
+    #graph-svg { width: 100%; height: 340px; background: var(--surface); border-radius: 10px; border: 1px solid var(--border); }
+
+    /* ── DRAWER ── */
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; display: none; }
+    .drawer-overlay.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 480px;
+      background: var(--surface); border-left: 1px solid var(--border);
+      z-index: 101; transform: translateX(100%); transition: transform .25s;
+      display: flex; flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+    .drawer-title { font-family: var(--mono); font-size: 15px; color: var(--cyan); }
+    .drawer-close { margin-left: auto; cursor: pointer; color: var(--text-dim); font-size: 20px; line-height: 1; }
+    .drawer-close:hover { color: var(--text); }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 20px; }
+    .drawer-section-title { font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+    .msg-list { display: flex; flex-direction: column; gap: 8px; }
+    .msg-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+    .msg-meta { font-size: 10px; color: var(--text-dim); font-family: var(--mono); margin-bottom: 4px; }
+    .msg-payload { font-family: var(--mono); font-size: 11px; color: var(--text); word-break: break-all; }
+
+    /* ── SCHEMA PANEL ── */
+    .schema-list { display: flex; flex-direction: column; gap: 10px; }
+    .schema-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; }
+    .schema-header { padding: 12px 16px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .schema-topic { font-family: var(--mono); font-size: 13px; color: var(--cyan); }
+    .schema-body { padding: 0 16px 12px; display: none; }
+    .schema-body.open { display: block; }
+    pre.schema-json { font-family: var(--mono); font-size: 11px; color: var(--green); background: var(--bg); border-radius: 6px; padding: 12px; overflow: auto; }
+    .schema-actions { display: flex; gap: 8px; margin-top: 10px; }
+    textarea.schema-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: var(--mono); font-size: 11px; padding: 10px; resize: vertical; min-height: 80px; }
+    .validation-failures { margin-top: 8px; }
+    .vf-item { font-size: 11px; font-family: var(--mono); color: var(--red); padding: 4px 0; border-bottom: 1px solid var(--border); }
+
+    /* ── DLQ ── */
+    .dlq-list { display: flex; flex-direction: column; gap: 8px; }
+    .dlq-item { background: var(--surface2); border: 1px solid rgba(255,77,106,.3); border-radius: 8px; padding: 14px 16px; }
+    .dlq-meta { display: flex; gap: 12px; font-size: 11px; color: var(--text-dim); font-family: var(--mono); margin-bottom: 8px; flex-wrap: wrap; }
+    .dlq-reason { color: var(--red); font-weight: 500; }
+    .dlq-payload { font-family: var(--mono); font-size: 11px; color: var(--text); background: var(--bg); border-radius: 4px; padding: 8px; word-break: break-all; }
+    .dlq-empty { text-align: center; padding: 48px; color: var(--text-faint); font-size: 13px; }
+
+    /* ── REPLAY OUTPUT ── */
+    pre#replay { font-family: var(--mono); font-size: 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-height: 100px; color: var(--green); overflow: auto; white-space: pre-wrap; }
+
+    /* ── BUTTONS / INPUTS ── */
+    .btn { font-family: var(--sans); font-size: 12px; font-weight: 500; border: none; border-radius: 6px; padding: 7px 14px; cursor: pointer; transition: opacity .15s; }
+    .btn:hover { opacity: .85; }
+    .btn-cyan    { background: var(--cyan); color: #000; }
+    .btn-ghost   { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+    .btn-danger  { background: rgba(255,77,106,.15); color: var(--red); border: 1px solid rgba(255,77,106,.3); }
+    .inp { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 7px 10px; width: 110px; }
+    .inp:focus { outline: none; border-color: var(--cyan); }
+
+    /* ── BACKPRESSURE BANNER ── */
+    .bp-banner { display: none; align-items: center; gap: 10px; background: rgba(255,184,0,.1); border: 1px solid rgba(255,184,0,.35); border-radius: 8px; padding: 12px 16px; font-size: 13px; color: var(--yellow); }
+    .bp-banner.visible { display: flex; }
+    .bp-icon { font-size: 18px; }
+
+    /* ── REPLAY ROW ── */
+    .replay-row { display: flex; gap: 8px; align-items: center; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">HERMES <span>pub-sub middleware</span></div>
+  <div class="topbar-status">
+    <div class="dot"></div>
+    <span id="status-text">connected</span>
+    <span style="margin-left:12px;font-family:var(--mono);font-size:11px;color:var(--text-faint)" id="clock"></span>
+  </div>
+</div>
+
+<div class="shell">
+  <nav>
+    <div class="nav-label">Monitor</div>
+    <div class="nav-item active" data-section="overview" onclick="switchSection('overview',this)">
+      <span class="nav-icon">⬡</span> Overview
+    </div>
+    <div class="nav-item" data-section="topics" onclick="switchSection('topics',this)">
+      <span class="nav-icon">⇄</span> Topics
+    </div>
+    <div class="nav-item" data-section="nodes" onclick="switchSection('nodes',this)">
+      <span class="nav-icon">◎</span> Nodes
+    </div>
+    <div class="nav-item" data-section="graph" onclick="switchSection('graph',this)">
+      <span class="nav-icon">⋈</span> Node Graph
+    </div>
+    <div class="nav-label">Data</div>
+    <div class="nav-item" data-section="schema" onclick="switchSection('schema',this)">
+      <span class="nav-icon">❴❵</span> Schema
+    </div>
+    <div class="nav-item" data-section="replay" onclick="switchSection('replay',this)">
+      <span class="nav-icon">↺</span> Replay
+    </div>
+    <div class="nav-item" data-section="dlq" onclick="switchSection('dlq',this)">
+      <span class="nav-icon">⚠</span> DLQ
+      <span class="nav-badge" id="dlq-badge" style="display:none">0</span>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- OVERVIEW -->
+    <div class="section active" id="section-overview">
+      <div class="bp-banner" id="bp-banner">
+        <span class="bp-icon">⚠</span>
+        <span id="bp-text">Backpressure detected — queue depth rising on one or more topics.</span>
+      </div>
+      <div class="stats" id="overview-stats">
+        <div class="stat"><div class="stat-val" id="ov-topics">—</div><div class="stat-label">Topics</div></div>
+        <div class="stat"><div class="stat-val" id="ov-nodes">—</div><div class="stat-label">Live Nodes</div></div>
+        <div class="stat"><div class="stat-val" id="ov-msgrate">—</div><div class="stat-label">Live Msg / sec</div></div>
+        <div class="stat"><div class="stat-val" id="ov-avgrate">—</div><div class="stat-label">Avg Msg / sec</div></div>
+        <div class="stat"><div class="stat-val bad" id="ov-dlq">—</div><div class="stat-label">DLQ Total</div></div>
+        <div class="stat"><div class="stat-val warn" id="ov-drops">—</div><div class="stat-label">Drops</div></div>
+        <div class="stat"><div class="stat-val" id="ov-redis">—</div><div class="stat-label">Redis Avg</div></div>
+        <div class="stat"><div class="stat-val" id="ov-accept">—</div><div class="stat-label">Accept Avg</div></div>
+        <div class="stat"><div class="stat-val" id="ov-log">—</div><div class="stat-label">Log Avg</div></div>
+      </div>
+      <div class="charts" id="charts-area">
+        <div class="chart-card"><div class="chart-title">Msg / sec</div><canvas id="chart-rate"></canvas></div>
+        <div class="chart-card"><div class="chart-title">Queue Depth</div><canvas id="chart-queue"></canvas></div>
+        <div class="chart-card"><div class="chart-title">Drops</div><canvas id="chart-drops"></canvas></div>
+        <div class="chart-card"><div class="chart-title">DLQ</div><canvas id="chart-dlq"></canvas></div>
+      </div>
+    </div>
+
+    <!-- TOPICS -->
+    <div class="section" id="section-topics">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Topics</div>
+          <div class="card-sub" id="topic-count">— topics</div>
+        </div>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Topic</th><th>Schema</th><th>Published</th><th>Subscribers</th>
+              <th>Live/sec</th><th>Avg/sec</th><th>Queue</th><th>Delivery</th><th>DLQ</th>
+            </tr>
+          </thead>
+          <tbody id="topics-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- NODES -->
+    <div class="section" id="section-nodes">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Nodes</div>
+          <div class="card-sub" id="node-count">— nodes</div>
+        </div>
+        <table class="tbl">
+          <thead>
+            <tr><th>Node</th><th>Status</th><th>Publishes</th><th>Subscribes</th><th>Transport</th><th>Last Seen</th></tr>
+          </thead>
+          <tbody id="nodes-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- GRAPH -->
+    <div class="section" id="section-graph">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Node Graph</div><div class="card-sub">Live topology</div></div>
+        <svg id="graph-svg" viewBox="0 0 800 340"></svg>
+      </div>
+    </div>
+
+    <!-- SCHEMA -->
+    <div class="section" id="section-schema">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Schemas</div>
+          <div class="card-sub">Per-topic message validation</div>
+        </div>
+        <div style="padding:16px">
+          <div class="schema-list" id="schema-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPLAY -->
+    <div class="section" id="section-replay">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Replay</div><div class="card-sub">Consume from any offset</div></div>
+        <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+          <div class="replay-row">
+            <select id="replay-topic" style="font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;flex:1"></select>
+            <input class="inp" id="replay-from" value="0" placeholder="from offset">
+            <button class="btn btn-cyan" onclick="doReplay()">↺ Replay</button>
+          </div>
+          <pre id="replay">Select a topic and offset, then hit Replay.</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- DLQ -->
+    <div class="section" id="section-dlq">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Dead Letter Queue</div>
+          <div class="card-sub" id="dlq-count">—</div>
+        </div>
+        <div style="padding:16px" id="dlq-body">
+          <div class="dlq-empty">No dead letters. System is healthy.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- TOPIC DRAWER -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <div class="drawer-title" id="drawer-topic-name">—</div>
+    <div class="drawer-close" onclick="closeDrawer()">✕</div>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</div>
+
+<script>
+// ── MOCK DATA (replace fetch calls with real /api endpoints) ──
+function mockTopics() {
+  return [
+    { name: '/camera/rgb', has_schema: true, published: 14823, subscribers: 2, reliable_subscribers: 1, best_effort_subscribers: 1, messages_per_sec: 29.4, average_messages_per_sec: 24.2, reliable_delivered: 14800, reliable_dropped: 2, dead_letters: 0, udp_forwarded: 14820, udp_dropped: 3, queue_depth: 12, queue_capacity: 100, last_redis_stream_id: '1718700001-0' },
+    { name: '/lidar/points', has_schema: true, published: 9201, subscribers: 3, reliable_subscribers: 2, best_effort_subscribers: 1, messages_per_sec: 10.1, average_messages_per_sec: 9.8, reliable_delivered: 9190, reliable_dropped: 8, dead_letters: 3, udp_forwarded: 9198, udp_dropped: 3, queue_depth: 67, queue_capacity: 100, last_redis_stream_id: '1718700002-0' },
+    { name: '/nav/cmd_vel', has_schema: false, published: 4430, subscribers: 1, reliable_subscribers: 1, best_effort_subscribers: 0, messages_per_sec: 4.9, average_messages_per_sec: 4.6, reliable_delivered: 4430, reliable_dropped: 0, dead_letters: 0, udp_forwarded: 0, udp_dropped: 0, queue_depth: 3, queue_capacity: 50, last_redis_stream_id: '1718700003-0' },
+    { name: '/arm/pose', has_schema: true, published: 2100, subscribers: 1, reliable_subscribers: 1, best_effort_subscribers: 0, messages_per_sec: 2.3, average_messages_per_sec: 2.1, reliable_delivered: 2095, reliable_dropped: 5, dead_letters: 1, udp_forwarded: 0, udp_dropped: 0, queue_depth: 91, queue_capacity: 100, last_redis_stream_id: '1718700004-0' },
+  ];
+}
+function mockNodes() {
+  return [
+    { name: 'camera_node', alive: true, publish_topics: ['/camera/rgb'], subscribe_topics: [], last_seen: '0.1s ago', last_transport: 'tcp' },
+    { name: 'lidar_node',  alive: true, publish_topics: ['/lidar/points'], subscribe_topics: [], last_seen: '0.2s ago', last_transport: 'udp' },
+    { name: 'nav_stack',   alive: true, publish_topics: ['/nav/cmd_vel'], subscribe_topics: ['/lidar/points', '/camera/rgb'], last_seen: '0.1s ago', last_transport: 'tcp' },
+    { name: 'arm_ctrl',    alive: false, publish_topics: ['/arm/pose'], subscribe_topics: ['/camera/rgb'], last_seen: '12s ago', last_transport: 'tcp' },
+    { name: 'logger',      alive: true, publish_topics: [], subscribe_topics: ['/camera/rgb', '/lidar/points', '/nav/cmd_vel', '/arm/pose'], last_seen: '0.3s ago', last_transport: 'tcp' },
+  ];
+}
+function mockDLQ() {
+  return [
+    { topic: '/lidar/points', reason: 'schema_violation', payload: '{"x":null,"y":"bad","z":-1}', timestamp: '2026-06-18T10:42:01Z' },
+    { topic: '/lidar/points', reason: 'schema_violation', payload: '{"x":1.2}', timestamp: '2026-06-18T10:41:55Z' },
+    { topic: '/lidar/points', reason: 'queue_full', payload: '{"x":1.1,"y":2.2,"z":3.3}', timestamp: '2026-06-18T10:41:44Z' },
+    { topic: '/arm/pose', reason: 'delivery_timeout', payload: '{"pos":[0.1,0.2,0.3],"orient":[0,0,0,1]}', timestamp: '2026-06-18T10:41:30Z' },
+  ];
+}
+function mockSchemas() {
+  return {
+    '/camera/rgb': { type:'object', properties:{ width:{type:'integer'}, height:{type:'integer'}, encoding:{type:'string'}, data:{type:'string'} }, required:['width','height','data'] },
+    '/lidar/points': { type:'object', properties:{ x:{type:'number'}, y:{type:'number'}, z:{type:'number'} }, required:['x','y','z'] },
+    '/arm/pose': { type:'object', properties:{ pos:{type:'array'}, orient:{type:'array'} }, required:['pos','orient'] },
+  };
+}
+
+// ── STATE ──
+let topics = [], nodes = [], dlq = [], schemas = {}, metrics = {};
+let histRate=[], histQueue=[], histDrops=[], histDLQ=[];
+const MAX_HIST = 30;
+function push(arr, val){ arr.push(val); if(arr.length>MAX_HIST) arr.shift(); }
+
+// ── CLOCK ──
+function updateClock(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString(); }
+setInterval(updateClock, 1000); updateClock();
+
+// ── SECTION NAV ──
+function switchSection(id, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-'+id).classList.add('active');
+  el.classList.add('active');
+  if(id==='graph') drawGraph();
+}
+
+// ── FETCH ──
+async function fetchJSON(url, fallback) {
+  try {
+    const res = await fetch(url);
+    if(!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    document.getElementById('status-text').textContent = 'connected';
+    return await res.json();
+  } catch(err) {
+    document.getElementById('status-text').textContent = 'disconnected';
+    console.error(err);
+    return fallback;
+  }
+}
+async function fetchTopics(){ return await fetchJSON('/api/topics', []); }
+async function fetchNodes(){ return await fetchJSON('/api/nodes', []); }
+async function fetchMetrics(){ return await fetchJSON('/api/metrics', {}); }
+async function fetchDLQ(){
+  const dlqTopics = topics.filter(t => (t.dead_letters || 0) > 0);
+  const rows = [];
+  for(const topic of dlqTopics) {
+    const items = await fetchJSON(`/api/dlq?topic=${encodeURIComponent(topic.name)}`, []);
+    items.forEach(item => rows.push({
+      topic: item.Topic || item.topic || topic.name,
+      reason: item.Reason || item.reason || 'delivery_failure',
+      payload: bytesPayload(item.Payload || item.payload),
+      timestamp: item.Timestamp || item.timestamp || '',
+    }));
+  }
+  return rows;
+}
+async function fetchSchemas(){
+  const items = await fetchJSON('/api/schemas', []);
+  const out = {};
+  items.forEach(item => {
+    const topic = item.topic || item.Topic;
+    const raw = item.schema || item.Schema;
+    if(!topic || !raw) return;
+    out[topic] = decodeSchema(raw);
+  });
+  return out;
+}
+function decodeSchema(raw) {
+  if(typeof raw === 'object') return raw;
+  try { return JSON.parse(atob(raw)); } catch(_) {}
+  try { return JSON.parse(raw); } catch(_) {}
+  return raw;
+}
+function bytesPayload(raw) {
+  if(raw == null) return '';
+  if(Array.isArray(raw)) return String.fromCharCode(...raw);
+  if(typeof raw === 'string') {
+    try { return atob(raw); } catch(_) { return raw; }
+  }
+  return JSON.stringify(raw);
+}
+function escHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function jsArg(value) {
+  return encodeURIComponent(value ?? '');
+}
+function queueRatio(t) {
+  return t.queue_capacity > 0 ? t.queue_depth / t.queue_capacity : 0;
+}
+function liveRate(t) {
+  return Number(t.messages_per_sec || 0);
+}
+function avgRate(t) {
+  return Number(t.average_messages_per_sec || 0);
+}
+function fmtNanos(ns) {
+  ns = Number(ns || 0);
+  if(ns <= 0) return '—';
+  if(ns < 1000) return ns + 'ns';
+  if(ns < 1000000) return (ns / 1000).toFixed(1) + 'µs';
+  if(ns < 1000000000) return (ns / 1000000).toFixed(1) + 'ms';
+  return (ns / 1000000000).toFixed(2) + 's';
+}
+
+// ── OVERVIEW ──
+function renderOverview() {
+  const totalRate = topics.reduce((s,t)=>s+liveRate(t),0);
+  const totalAvgRate = topics.reduce((s,t)=>s+avgRate(t),0);
+  const totalDLQ  = topics.reduce((s,t)=>s+t.dead_letters,0);
+  const totalDrops= topics.reduce((s,t)=>s+t.reliable_dropped+t.udp_dropped,0);
+  const liveNodes = nodes.filter(n=>n.alive).length;
+  const maxQ = topics.reduce((m,t)=>Math.max(m, queueRatio(t)),0);
+
+  document.getElementById('ov-topics').textContent  = topics.length;
+  document.getElementById('ov-nodes').textContent   = liveNodes;
+  document.getElementById('ov-msgrate').textContent = totalRate.toFixed(1);
+  document.getElementById('ov-avgrate').textContent = totalAvgRate.toFixed(1);
+  document.getElementById('ov-dlq').textContent     = totalDLQ;
+  document.getElementById('ov-drops').textContent   = totalDrops;
+  document.getElementById('ov-redis').textContent   = fmtNanos(metrics.redis_append && metrics.redis_append.avg_nanos);
+  document.getElementById('ov-accept').textContent  = fmtNanos(metrics.accept_total && metrics.accept_total.avg_nanos);
+  document.getElementById('ov-log').textContent     = fmtNanos(metrics.log_write && metrics.log_write.avg_nanos);
+
+  push(histRate,  totalRate);
+  push(histQueue, Math.round(maxQ*100));
+  push(histDrops, totalDrops);
+  push(histDLQ,   totalDLQ);
+  drawCharts();
+
+  const bp = document.getElementById('bp-banner');
+  if(maxQ > 0.75) {
+    const worst = topics.reduce((a,b)=> (queueRatio(b) > queueRatio(a)) ? b : a);
+    document.getElementById('bp-text').textContent = `Backpressure — ${worst.name} queue at ${Math.round(queueRatio(worst)*100)}%`;
+    bp.classList.add('visible');
+  } else { bp.classList.remove('visible'); }
+}
+
+// ── MINI CHARTS ──
+let chartInstances = {};
+function sparkline(id, data, color) {
+  const canvas = document.getElementById(id);
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 260, H = 80;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0,0,W,H);
+  if(data.length < 2) return;
+  const max = Math.max(...data, 1);
+  const pts = data.map((v,i) => [i/(data.length-1)*W, H - (v/max)*(H-8)-4]);
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  pts.slice(1).forEach(p => ctx.lineTo(p[0],p[1]));
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, color.replace(')',',0.18)').replace('rgb','rgba'));
+  grad.addColorStop(1, 'transparent');
+  ctx.lineTo(pts[pts.length-1][0], H); ctx.lineTo(pts[0][0], H); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+}
+function drawCharts(){
+  sparkline('chart-rate',  histRate,  '#00D4FF');
+  sparkline('chart-queue', histQueue, '#FFB800');
+  sparkline('chart-drops', histDrops, '#FF4D6A');
+  sparkline('chart-dlq',   histDLQ,   '#FF4D6A');
+}
+
+// ── TOPICS TABLE ──
+function renderTopics() {
+  document.getElementById('topic-count').textContent = topics.length + ' topics';
+  const sel = document.getElementById('replay-topic');
+  sel.innerHTML = topics.map(t=>`<option value="${escHTML(t.name)}">${escHTML(t.name)}</option>`).join('');
+  document.getElementById('topics-body').innerHTML = topics.map(t => {
+    const qPct = Math.round(queueRatio(t)*100);
+    const qClass = qPct>80?'bad':qPct>50?'warn':'';
+    const rateClass = '';
+    return `<tr>
+      <td><span class="topic-name" onclick="openDrawer(decodeURIComponent('${jsArg(t.name)}'))">${escHTML(t.name)}</span></td>
+      <td>${t.has_schema ? '<span class="badge badge-cyan">yes</span>' : '<span class="badge badge-gray">no</span>'}</td>
+      <td class="mono">${Number(t.published || 0).toLocaleString()}</td>
+      <td class="mono">${t.subscribers} <span style="color:var(--text-faint);font-size:10px">(${t.reliable_subscribers} tcp / ${t.best_effort_subscribers} udp)</span></td>
+      <td class="mono">${liveRate(t).toFixed(1)}</td>
+      <td class="mono" style="color:var(--text-dim)">${avgRate(t).toFixed(1)}</td>
+      <td>
+        <div class="bar-wrap">
+          <div class="bar-track"><div class="bar-fill ${qClass}" style="width:${qPct}%"></div></div>
+          <div class="bar-val ${qClass}">${qPct}%</div>
+        </div>
+      </td>
+      <td class="mono" style="font-size:11px;color:var(--text-dim)">
+        tcp ${t.reliable_delivered}/${t.reliable_dropped > 0 ? `<span style="color:var(--red)">${t.reliable_dropped}</span>` : t.reliable_dropped}
+        &nbsp;udp ${t.udp_forwarded}/${t.udp_dropped > 0 ? `<span style="color:var(--red)">${t.udp_dropped}</span>` : t.udp_dropped}
+      </td>
+      <td>${t.dead_letters > 0 ? `<span class="badge badge-red">${t.dead_letters}</span>` : '<span class="badge badge-green">0</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── NODES TABLE ──
+function renderNodes() {
+  const live = nodes.filter(n=>n.alive).length;
+  document.getElementById('node-count').textContent = `${live}/${nodes.length} alive`;
+  document.getElementById('nodes-body').innerHTML = nodes.map(n => `
+    <tr>
+      <td class="mono">${escHTML(n.name)}</td>
+      <td>${n.alive ? '<span class="badge badge-green">alive</span>' : '<span class="badge badge-red">dead</span>'}</td>
+      <td class="mono" style="font-size:11px;color:var(--cyan)">${escHTML((n.publish_topics||[]).join(', ') || '—')}</td>
+      <td class="mono" style="font-size:11px;color:var(--text-dim)">${escHTML((n.subscribe_topics||[]).join(', ') || '—')}</td>
+      <td><span class="badge badge-gray">${escHTML(n.last_transport||'—')}</span></td>
+      <td class="mono" style="font-size:11px;color:var(--text-faint)">${escHTML(n.last_seen||'—')}</td>
+    </tr>`).join('');
+}
+
+// ── NODE GRAPH ──
+function drawGraph() {
+  const svg = document.getElementById('graph-svg');
+  const W = svg.clientWidth || 800, H = 340;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  const publishers = nodes.filter(n => (n.publish_topics||[]).length > 0);
+  const subscribers = nodes.filter(n => (n.subscribe_topics||[]).length > 0);
+  const topicNames = [...new Set(topics.map(t=>t.name))];
+
+  const col1X = 120, col2X = W/2, col3X = W-120;
+  const nodeH = n => (n+1)*60;
+
+  const pubPos = {}, subPos = {}, topPos = {};
+  publishers.forEach((n,i) => pubPos[n.name] = {x:col1X, y: nodeH(i) - 20});
+  topicNames.forEach((t,i) => topPos[t] = {x:col2X, y: nodeH(i) - 20});
+  subscribers.forEach((n,i) => subPos[n.name] = {x:col3X, y: nodeH(i) - 20});
+
+  let html = `<defs>
+    <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#00D4FF" opacity=".5"/>
+    </marker>
+  </defs>`;
+
+  // edges pub→topic
+  publishers.forEach(n => {
+    (n.publish_topics||[]).forEach(t => {
+      if(!topPos[t]) return;
+      const p = pubPos[n.name], q = topPos[t];
+      html += `<line x1="${p.x+70}" y1="${p.y+14}" x2="${q.x-52}" y2="${q.y+14}" stroke="#00D4FF" stroke-width="1" stroke-opacity=".25" marker-end="url(#arr)"/>`;
+    });
+  });
+  // edges topic→sub
+  subscribers.forEach(n => {
+    (n.subscribe_topics||[]).forEach(t => {
+      if(!topPos[t]) return;
+      const p = topPos[t], q = subPos[n.name];
+      html += `<line x1="${p.x+52}" y1="${p.y+14}" x2="${q.x-70}" y2="${q.y+14}" stroke="#00E5A0" stroke-width="1" stroke-opacity=".2" marker-end="url(#arr)"/>`;
+    });
+  });
+
+  // pub nodes
+  publishers.forEach(n => {
+    const p = pubPos[n.name];
+    const alive = n.alive;
+    html += `<rect x="${p.x-70}" y="${p.y}" width="140" height="28" rx="5" fill="${alive?'#0E1525':'#1a0a0a'}" stroke="${alive?'#00D4FF':'#FF4D6A'}" stroke-width="1" stroke-opacity=".5"/>
+    <text x="${p.x}" y="${p.y+18}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="${alive?'#00D4FF':'#FF4D6A'}">${n.name}</text>`;
+  });
+  // topic nodes
+  topicNames.forEach(t => {
+    const p = topPos[t];
+    const td = topics.find(x=>x.name===t);
+    const qPct = td ? queueRatio(td) : 0;
+    const col = qPct > .8 ? '#FF4D6A' : qPct > .5 ? '#FFB800' : '#8892A4';
+    html += `<rect x="${p.x-52}" y="${p.y}" width="104" height="28" rx="5" fill="#151E33" stroke="${col}" stroke-width="1" stroke-opacity=".6"/>
+    <text x="${p.x}" y="${p.y+18}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="${col}">${t.split('/').pop()}</text>`;
+  });
+  // sub nodes
+  subscribers.forEach(n => {
+    const p = subPos[n.name];
+    if(!p) return;
+    const alive = n.alive;
+    html += `<rect x="${p.x-70}" y="${p.y}" width="140" height="28" rx="5" fill="${alive?'#0E1525':'#1a0a0a'}" stroke="${alive?'#00E5A0':'#FF4D6A'}" stroke-width="1" stroke-opacity=".5"/>
+    <text x="${p.x}" y="${p.y+18}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="${alive?'#00E5A0':'#FF4D6A'}">${n.name}</text>`;
+  });
+
+  // legend
+  html += `<text x="12" y="320" font-family="Inter,sans-serif" font-size="10" fill="#3D4F6B">Publisher</text>
+  <rect x="60" y="310" width="8" height="8" rx="2" fill="none" stroke="#00D4FF" stroke-width="1"/>
+  <text x="76" y="320" font-family="Inter,sans-serif" font-size="10" fill="#3D4F6B">Topic</text>
+  <rect x="104" y="310" width="8" height="8" rx="2" fill="none" stroke="#8892A4" stroke-width="1"/>
+  <text x="120" y="320" font-family="Inter,sans-serif" font-size="10" fill="#3D4F6B">Subscriber</text>
+  <rect x="176" y="310" width="8" height="8" rx="2" fill="none" stroke="#00E5A0" stroke-width="1"/>`;
+
+  svg.innerHTML = html;
+}
+
+// ── TOPIC DRAWER ──
+function openDrawer(topicName) {
+  const t = topics.find(x=>x.name===topicName);
+  if(!t) return;
+  document.getElementById('drawer-topic-name').textContent = topicName;
+  const qPct = Math.round(queueRatio(t)*100);
+  const schema = schemas[topicName];
+  document.getElementById('drawer-body').innerHTML = `
+    <div>
+      <div class="drawer-section-title">Stats</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${statMini('Published', Number(t.published || 0).toLocaleString())}
+        ${statMini('Live/sec', liveRate(t).toFixed(1))}
+        ${statMini('Avg/sec', avgRate(t).toFixed(1))}
+        ${statMini('Queue', `${t.queue_depth}/${t.queue_capacity} (${qPct}%)`)}
+        ${statMini('DLQ', t.dead_letters)}
+        ${statMini('TCP drops', t.reliable_dropped)}
+        ${statMini('UDP drops', t.udp_dropped)}
+      </div>
+    </div>
+    <div>
+      <div class="drawer-section-title">Schema</div>
+      ${schema
+        ? `<pre class="schema-json">${escHTML(JSON.stringify(schema, null, 2))}</pre>`
+        : `<div style="color:var(--text-faint);font-size:12px">No schema registered for this topic.</div>`}
+    </div>
+    <div>
+      <div class="drawer-section-title">Recent Messages</div>
+      <div class="msg-list">
+        <div class="msg-item">
+          <div class="msg-meta">Replay-backed preview</div>
+          <div class="msg-payload">Use the Replay control below to inspect persisted messages from Redis Streams.</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="drawer-section-title">Replay</div>
+      <div class="replay-row">
+        <input class="inp" id="drawer-from" value="0" placeholder="from offset" style="flex:1">
+        <button class="btn btn-cyan" onclick="drawerReplay(decodeURIComponent('${jsArg(topicName)}'))">↺ Replay</button>
+      </div>
+      <pre id="drawer-replay" style="margin-top:10px;font-family:var(--mono);font-size:11px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;color:var(--green);min-height:60px"></pre>
+    </div>`;
+  document.getElementById('drawer-overlay').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+}
+function statMini(label, val) {
+  return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 12px">
+    <div style="font-family:var(--mono);font-size:16px;color:var(--cyan)">${val}</div>
+    <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-top:2px">${label}</div>
+  </div>`;
+}
+function mockPayload(topic) {
+  if(topic.includes('camera')) return {width:640,height:480,encoding:'rgb8',seq:Math.floor(Math.random()*9999)};
+  if(topic.includes('lidar'))  return {x:+(Math.random()*10).toFixed(3),y:+(Math.random()*10).toFixed(3),z:+(Math.random()*2).toFixed(3)};
+  if(topic.includes('cmd'))    return {linear:{x:+(Math.random()).toFixed(2)},angular:{z:+(Math.random()-.5).toFixed(2)}};
+  return {data: Math.random()};
+}
+function closeDrawer() {
+  document.getElementById('drawer-overlay').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+}
+async function drawerReplay(topic) {
+  const from = document.getElementById('drawer-from').value || '0';
+  const el = document.getElementById('drawer-replay');
+  el.textContent = 'fetching…';
+  const res = await fetch(`/api/replay?topic=${encodeURIComponent(topic)}&from=${encodeURIComponent(from)}`);
+  el.textContent = res.ok ? JSON.stringify(await res.json(), null, 2) : await res.text();
+}
+
+// ── SCHEMA PANEL ──
+function renderSchema() {
+  document.getElementById('schema-list').innerHTML = Object.entries(schemas).map(([topic, schema]) => `
+    <div class="schema-item">
+      <div class="schema-header" onclick="toggleSchema('${jsArg(topic)}')">
+        <span class="schema-topic">${escHTML(topic)}</span>
+        <span class="badge badge-cyan" style="margin-left:auto">registered</span>
+        <span style="color:var(--text-faint);margin-left:8px;font-size:12px">▾</span>
+      </div>
+      <div class="schema-body" id="sb-${jsArg(topic)}">
+        <pre class="schema-json">${escHTML(JSON.stringify(schema, null, 2))}</pre>
+        <div class="schema-actions">
+          <button class="btn btn-ghost" onclick="editSchema(decodeURIComponent('${jsArg(topic)}'))">Edit Schema</button>
+        </div>
+        <div class="validation-failures" id="vf-${jsArg(topic)}"></div>
+      </div>
+    </div>`).join('');
+  topics.filter(t=>!schemas[t.name]).forEach(t => {
+    document.getElementById('schema-list').innerHTML += `
+      <div class="schema-item">
+        <div class="schema-header">
+          <span class="schema-topic">${escHTML(t.name)}</span>
+          <span class="badge badge-gray" style="margin-left:auto">no schema</span>
+        </div>
+      </div>`;
+  });
+}
+function toggleSchema(topic) {
+  const el = document.getElementById('sb-'+topic);
+  if(el) el.classList.toggle('open');
+}
+async function editSchema(topic) {
+  const current = schemas[topic] ? JSON.stringify(schemas[topic], null, 2) : '{\n  "type": "object",\n  "properties": {}\n}';
+  const next = prompt(`Schema JSON for ${topic}`, current);
+  if(next == null) return;
+  let parsed;
+  try { parsed = JSON.parse(next); } catch(err) { alert('Invalid JSON: ' + err.message); return; }
+  const res = await fetch(`/api/schema?topic=${encodeURIComponent(topic)}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({schema: parsed})
+  });
+  if(!res.ok) { alert(await res.text()); return; }
+  await refresh();
+}
+
+// ── DLQ ──
+function renderDLQ() {
+  const badge = document.getElementById('dlq-badge');
+  document.getElementById('dlq-count').textContent = dlq.length + ' dead letters';
+  if(dlq.length > 0) { badge.textContent = dlq.length; badge.style.display=''; }
+  else badge.style.display='none';
+  document.getElementById('dlq-body').innerHTML = dlq.length === 0
+    ? '<div class="dlq-empty">No dead letters. System is healthy.</div>'
+    : `<div class="dlq-list">${dlq.map(m=>`
+        <div class="dlq-item">
+          <div class="dlq-meta">
+            <span class="mono">${escHTML(m.topic)}</span>
+            <span class="dlq-reason">⚠ ${escHTML(m.reason)}</span>
+            <span>${escHTML(m.timestamp)}</span>
+          </div>
+          <div class="dlq-payload">${escHTML(m.payload)}</div>
+        </div>`).join('')}</div>`;
+}
+
+// ── REPLAY ──
+async function doReplay() {
+  const topic = document.getElementById('replay-topic').value;
+  const from  = document.getElementById('replay-from').value || '0';
+  const el = document.getElementById('replay');
+  el.textContent = 'fetching…';
+  const res = await fetch(`/api/replay?topic=${encodeURIComponent(topic)}&from=${encodeURIComponent(from)}`);
+  el.textContent = res.ok ? JSON.stringify(await res.json(), null, 2) : await res.text();
+}
+
+// ── MAIN LOOP ──
+async function refresh() {
+  topics  = await fetchTopics();
+  nodes   = await fetchNodes();
+  metrics = await fetchMetrics();
+  dlq     = await fetchDLQ();
+  schemas = await fetchSchemas();
+  renderOverview();
+  renderTopics();
+  renderNodes();
+  renderDLQ();
+  renderSchema();
+  if(document.getElementById('section-graph').classList.contains('active')) drawGraph();
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
